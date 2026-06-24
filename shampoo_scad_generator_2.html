@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>シャンプーケース OpenSCAD ジェネレーター</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    min-height: 100vh;
+    padding: 16px;
+    color: #2c3e50;
+}
+.container {
+    max-width: 1300px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 400px 1fr;
+    gap: 16px;
+}
+.panel {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    padding: 22px;
+    max-height: 95vh;
+    overflow-y: auto;
+}
+h1 { font-size: 20px; margin-bottom: 6px; }
+.subtitle { font-size: 12px; color: #888; margin-bottom: 18px; }
+h2 {
+    font-size: 14px; font-weight: 600;
+    margin-top: 18px; margin-bottom: 10px;
+    color: #34495e; border-bottom: 2px solid #3498db; padding-bottom: 6px;
+}
+.form-group { margin-bottom: 14px; }
+label {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 13px; font-weight: 500; margin-bottom: 6px; color: #555;
+}
+.value-tag {
+    background: #3498db; color: white; padding: 2px 8px;
+    border-radius: 4px; font-size: 12px; font-weight: 600;
+}
+select, input[type="number"] {
+    width: 100%; padding: 9px; border: 1px solid #ddd;
+    border-radius: 6px; font-size: 13px; font-family: inherit;
+}
+input[type="range"] {
+    width: 100%; height: 6px; -webkit-appearance: none; appearance: none;
+    background: #e0e0e0; border-radius: 3px; outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 16px; height: 16px; background: #3498db;
+    border-radius: 50%; cursor: pointer;
+}
+input[type="range"]::-moz-range-thumb {
+    width: 16px; height: 16px; background: #3498db;
+    border-radius: 50%; cursor: pointer; border: none;
+}
+button {
+    padding: 11px 16px; border: 1px solid #ddd; border-radius: 6px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: all .2s; background: white; color: #333; width: 100%;
+}
+button:hover { border-color: #3498db; background: #f0f7ff; }
+button.primary { background: #27ae60; color: white; border-color: #27ae60; }
+button.primary:hover { background: #229954; }
+button.secondary { background: #3498db; color: white; border-color: #3498db; }
+button.secondary:hover { background: #2980b9; }
+.btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.info-box {
+    background: #e8f4f8; border-left: 3px solid #3498db;
+    padding: 10px; border-radius: 4px; font-size: 12px;
+    margin-top: 10px; line-height: 1.6;
+}
+.warning {
+    background: #fff3cd; border: 1px solid #ffc107; border-radius: 6px;
+    padding: 10px; margin-bottom: 14px; font-size: 12px; color: #856404; line-height:1.6;
+}
+.code-panel { display: flex; flex-direction: column; }
+.code-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px;
+}
+pre {
+    flex: 1; background: #1e1e2e; color: #cdd6f4;
+    padding: 16px; border-radius: 8px; overflow: auto;
+    font-family: 'SF Mono', Monaco, Consolas, monospace;
+    font-size: 12px; line-height: 1.5; white-space: pre;
+    max-height: 78vh;
+}
+.spec-display {
+    background: #f8f9fa; border-radius: 6px; padding: 10px;
+    margin-top: 10px; font-size: 12px;
+}
+.spec-row { display: flex; justify-content: space-between; padding: 3px 0; }
+.steps { font-size: 12px; line-height: 1.8; color: #555; }
+.steps li { margin-left: 18px; }
+.copied { color: #27ae60; font-size: 12px; font-weight: 600; }
+.tag-line { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+.tag-line code { background:#eef; padding:2px 6px; border-radius:4px; font-size:11px; }
+@media (max-width: 1024px) {
+    .container { grid-template-columns: 1fr; }
+    .panel { max-height: none; }
+    pre { max-height: 400px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+    <div class="panel">
+        <h1>🧴 シャンプーケース ジェネレーター</h1>
+        <div class="subtitle">BOSL2を使ったOpenSCADコードを生成します</div>
+
+        <div class="warning">
+            ⚙️ <strong>ねじはBOSL2ライブラリで生成</strong>するので確実に噛み合います。
+            本体とキャップは同じ径・ピッチで作り、<code>$slop</code>で印刷公差を吸収します。
+        </div>
+
+        <h2>📐 ボトル寸法</h2>
+        <div class="form-group">
+            <label>外径 <span class="value-tag" id="diameterV">80 mm</span></label>
+            <input type="range" id="diameter" min="50" max="120" value="80" step="2">
+        </div>
+        <div class="form-group">
+            <label>全高 <span class="value-tag" id="heightV">180 mm</span></label>
+            <input type="range" id="height" min="120" max="260" value="180" step="5">
+        </div>
+        <div class="form-group">
+            <label>壁の厚み <span class="value-tag" id="wallV">2.5 mm</span></label>
+            <input type="range" id="wall" min="1.5" max="4" value="2.5" step="0.5">
+        </div>
+
+        <h2>🔩 ポンプ取付ねじ（上部）</h2>
+        <div class="form-group">
+            <label>ねじ規格</label>
+            <select id="pumpThread">
+                <option value="20:2">M20 × 2mm（小型ポンプ）</option>
+                <option value="24:2" selected>M24 × 2mm（標準 24/410相当）</option>
+                <option value="28:3">M28 × 3mm（28/410相当）</option>
+                <option value="32:3">M32 × 3mm（大型ポンプ）</option>
+            </select>
+            <div class="info-box" id="pumpSpec">標準的な市販ポンプ（24/410相当）に対応。</div>
+        </div>
+        <div class="form-group">
+            <label>ポンプねじ部の高さ <span class="value-tag" id="pumpThreadHV">12 mm</span></label>
+            <input type="range" id="pumpThreadH" min="8" max="20" value="12" step="1">
+        </div>
+
+        <h2>🔄 底ねじ（大型・開閉用）</h2>
+        <div class="form-group">
+            <label>底ねじ部の高さ <span class="value-tag" id="bottomThreadHV">15 mm</span></label>
+            <input type="range" id="bottomThreadH" min="8" max="25" value="15" step="1">
+        </div>
+        <div class="form-group">
+            <label>底ねじピッチ <span class="value-tag" id="bottomPitchV">3 mm</span></label>
+            <input type="range" id="bottomPitch" min="2" max="5" value="3" step="0.5">
+        </div>
+        <div class="form-group">
+            <label>キャップのつば幅 <span class="value-tag" id="flangeV">3 mm</span></label>
+            <input type="range" id="flange" min="0" max="6" value="3" step="0.5">
+        </div>
+
+        <h2>🛠️ 印刷公差</h2>
+        <div class="form-group">
+            <label>$slop（ねじのゆとり） <span class="value-tag" id="slopV">0.1 mm</span></label>
+            <input type="range" id="slop" min="0.0" max="0.3" value="0.1" step="0.01">
+            <div class="info-box">
+                FDMプリンタの個体差を吸収する値。<br>
+                ・きつい→大きく（0.15〜0.2）<br>
+                ・緩い→小さく（0.05〜0.08）<br>
+                Prusa等の高精度機は0.05前後が目安。
+            </div>
+        </div>
+
+        <h2>🎨 キャップ表面</h2>
+        <div class="form-group">
+            <label>滑り止めテクスチャ</label>
+            <select id="capTexture">
+                <option value="knurled" selected>knurled（ローレット）</option>
+                <option value="ribbed">ribbed（縦リブ）</option>
+                <option value="none">none（なし）</option>
+            </select>
+        </div>
+
+        <h2>📊 仕様</h2>
+        <div class="spec-display" id="spec"></div>
+
+        <div class="btn-row">
+            <button class="secondary" onclick="copyCode()">📋 コードをコピー</button>
+            <button class="primary" onclick="downloadCode()">⬇️ .scad保存</button>
+        </div>
+        <button style="margin-top:8px" onclick="resetAll()">🔄 設定リセット</button>
+    </div>
+
+    <div class="panel code-panel">
+        <div class="code-header">
+            <h2 style="margin:0; border:none;">生成されたOpenSCADコード</h2>
+            <span id="copyStatus"></span>
+        </div>
+        <pre id="code"></pre>
+        <div class="info-box" style="margin-top:12px;">
+            <strong>📖 使い方：</strong>
+            <ol class="steps">
+                <li>OpenSCADをインストール（openscad.org）</li>
+                <li>BOSL2ライブラリを導入（下記参照）</li>
+                <li>上の.scadを保存して開く</li>
+                <li>F5でプレビュー、F6でレンダリング</li>
+                <li>本体・キャップを個別にエクスポート → STL</li>
+            </ol>
+            <div style="margin-top:8px;">
+                <strong>BOSL2の導入：</strong> GitHubの
+                <code>BelfrySCAD/BOSL2</code> をダウンロードし、
+                OpenSCADのライブラリフォルダ（メニュー
+                File → Show Library Folder）に <code>BOSL2</code> フォルダごと置く。
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function getParams() {
+    const [pd, pp] = document.getElementById('pumpThread').value.split(':').map(Number);
+    return {
+        diameter: +document.getElementById('diameter').value,
+        height: +document.getElementById('height').value,
+        wall: +document.getElementById('wall').value,
+        pumpD: pd,
+        pumpPitch: pp,
+        pumpThreadH: +document.getElementById('pumpThreadH').value,
+        bottomThreadH: +document.getElementById('bottomThreadH').value,
+        bottomPitch: +document.getElementById('bottomPitch').value,
+        flange: +document.getElementById('flange').value,
+        slop: +document.getElementById('slop').value,
+        capTexture: document.getElementById('capTexture').value
+    };
+}
+
+function genCode(p) {
+    const r = p.diameter / 2;
+    const wall = p.wall;
+    // 底ねじの外径 = ボトル外径より少し小さい（つば分を考慮）
+    const bottomThreadOD = +(p.diameter - 2).toFixed(1);
+    // キャップ外径 = 底ねじ外径 + 壁2枚 + つば
+    const capOD = +(bottomThreadOD + wall * 2 + p.flange * 2).toFixed(1);
+    // 胴体の高さ配分
+    const shoulderH = 15;
+    const neckTotalH = p.pumpThreadH + 4; // ねじ + 口元の余白
+    const bodyH = +(p.height - p.bottomThreadH - shoulderH - neckTotalH).toFixed(1);
+    const innerR = +(r - wall).toFixed(2);
+    const tex = p.capTexture;
+
+    return `// ============================================================
+//  シャンプーケース  -  BOSL2 generated
+//  外径 ${p.diameter}mm / 全高 ${p.height}mm / 壁 ${wall}mm
+//  底ねじ ${bottomThreadOD}mm pitch ${p.bottomPitch}mm
+//  ポンプねじ M${p.pumpD} pitch ${p.pumpPitch}mm
+// ============================================================
+include <BOSL2/std.scad>
+include <BOSL2/threading.scad>
+
+// ---- 印刷公差（ねじのゆとり） ----
+$slop = ${p.slop.toFixed(2)};
+
+// ---- レンダリング品質 ----
+$fa = 2;
+$fs = 0.5;
+
+// ---- 寸法パラメータ ----
+bottle_d      = ${p.diameter};   // ボトル外径
+bottle_h      = ${p.height};  // 全高
+wall          = ${wall};  // 壁厚
+
+bottom_th_od  = ${bottomThreadOD};   // 底ねじ外径
+bottom_pitch  = ${p.bottomPitch};    // 底ねじピッチ
+bottom_th_h   = ${p.bottomThreadH};  // 底ねじ部の高さ
+flange        = ${p.flange};         // キャップのつば幅
+
+pump_d        = ${p.pumpD};    // ポンプねじ呼び径
+pump_pitch    = ${p.pumpPitch};      // ポンプねじピッチ
+pump_th_h     = ${p.pumpThreadH};    // ポンプねじ部の高さ
+
+shoulder_h    = ${shoulderH};
+body_h        = ${bodyH};
+inner_r       = ${innerR};
+cap_od        = ${capOD};
+
+// どちらを表示するか: "body" / "cap" / "both"
+part = "both";
+
+// ============================================================
+//  本体
+// ============================================================
+module bottle_body() {
+    // 芯の径：ねじの谷よりさらに内側に置き、ねじ溝を潰さず連結のみ担う
+    // BOSL2のISOねじ谷径 ≈ od - 1.08*pitch。安全に -1.3*pitch を芯にする
+    bottom_root_d = bottom_th_od - bottom_pitch * 1.3;
+    difference() {
+        union() {
+            // --- 底の外ねじ部 ---
+            // ねじ山（threaded_rodが谷〜山を正しく生成）
+            threaded_rod(d=bottom_th_od, l=bottom_th_h, pitch=bottom_pitch,
+                         bevel2=true, blunt_start=true, anchor=BOTTOM);
+            // 芯：谷より内側の中実円柱。ねじ山の根本と胴体をつなぐ。
+            cyl(d=bottom_root_d, h=bottom_th_h, anchor=BOTTOM);
+
+            // --- 胴体 ---
+            up(bottom_th_h - 0.01)
+                cyl(d=bottle_d, h=body_h + 0.02, anchor=BOTTOM);
+
+            // --- 肩（テーパー：胴体径 → 首径） ---
+            up(bottom_th_h + body_h - 0.01)
+                cyl(d1=bottle_d, d2=pump_d, h=shoulder_h + 0.02, anchor=BOTTOM);
+
+            // --- 首の付け根（段差を埋める） ---
+            up(bottom_th_h + body_h + shoulder_h - 0.01)
+                cyl(d=pump_d - 0.5, h=pump_th_h + 0.02, anchor=BOTTOM);
+
+            // --- 首のポンプ外ねじ ---
+            up(bottom_th_h + body_h + shoulder_h - 0.01)
+                threaded_rod(d=pump_d, l=pump_th_h, pitch=pump_pitch,
+                             bevel2=true, blunt_start=true, anchor=BOTTOM);
+        }
+        // --- 中空をくり抜く（底から首まで一気に貫通） ---
+        // 底の開口径は芯の谷径より内側に収め、ねじ部の肉を残す
+        bore_d = bottom_root_d - wall*2;
+        up(-1)
+            cyl(d=bore_d, h=bottom_th_h + body_h + 1.5, anchor=BOTTOM);
+        // 肩の内側
+        up(bottom_th_h + body_h)
+            cyl(d1=bottle_d - wall*2, d2=pump_d - 5, h=shoulder_h + 0.02, anchor=BOTTOM);
+        // 首の貫通穴（液体・ポンプチューブの通り道）
+        up(bottom_th_h + body_h + shoulder_h - 0.01)
+            cyl(d=pump_d - 5, h=pump_th_h + 2, anchor=BOTTOM);
+    }
+}
+
+// ============================================================
+//  底キャップ（内ねじナット＋底板）
+// ============================================================
+module bottom_cap() {
+    floor_th = wall + 1.5;                    // キャップ底板の厚み
+    // blunt_startは両端を約1ピッチ削るので、その分マスクを長めにする
+    thread_depth = bottom_th_h + bottom_pitch*2 + 2;
+    cap_h = floor_th + bottom_th_h + 3;       // 底板 + 噛み合い長 + 天面余白
+    difference() {
+        // つば付きの外形
+        cyl(d=cap_od, h=cap_h, anchor=BOTTOM, rounding=1);
+
+        // 内ねじを切る（本体の外ねじと同径・同ピッチ）
+        // internal=true でナット用の穴（$slop分だけ大きめ）になる
+        // 底板(floor_th)は残し、天面を貫通させて奥まで切る
+        up(floor_th)
+            threaded_rod(d=bottom_th_od, l=thread_depth, pitch=bottom_pitch,
+                         internal=true, bevel2=true, blunt_start=true,
+                         anchor=BOTTOM);
+
+        // --- 滑り止めテクスチャ：外周に細い溝を彫る（凹型） ---
+        ${tex !== 'none' ? `
+        n = ${tex === 'knurled' ? 60 : 30};
+        for (i = [0:n-1])
+            rotate([0,0, i*360/n])
+                right(cap_od/2)
+                    ${tex === 'knurled'
+                        ? `cyl(d=1.2, h=cap_h + 2, anchor=BOTTOM);`
+                        : `cuboid([1.4, 2.0, cap_h + 2], anchor=BOTTOM);`}
+        ` : `// テクスチャなし`}
+    }
+}
+
+// ============================================================
+//  配置
+// ============================================================
+if (part == "body" || part == "both")
+    bottle_body();
+
+if (part == "cap" || part == "both")
+    ${`right(part == "both" ? cap_od + 15 : 0)`}
+        bottom_cap();
+`;
+}
+
+function update() {
+    const p = getParams();
+    document.getElementById('diameterV').textContent = p.diameter + ' mm';
+    document.getElementById('heightV').textContent = p.height + ' mm';
+    document.getElementById('wallV').textContent = p.wall + ' mm';
+    document.getElementById('pumpThreadHV').textContent = p.pumpThreadH + ' mm';
+    document.getElementById('bottomThreadHV').textContent = p.bottomThreadH + ' mm';
+    document.getElementById('bottomPitchV').textContent = p.bottomPitch + ' mm';
+    document.getElementById('flangeV').textContent = p.flange + ' mm';
+    document.getElementById('slopV').textContent = p.slop.toFixed(2) + ' mm';
+
+    const bottomThreadOD = (p.diameter - 2).toFixed(1);
+    const capOD = (p.diameter - 2 + p.wall*2 + p.flange*2).toFixed(1);
+    const volume = Math.round(Math.PI * Math.pow(p.diameter/2 - p.wall, 2) * (p.height - 40) / 1000);
+
+    document.getElementById('spec').innerHTML = `
+        <div class="spec-row"><strong>容量目安</strong><span>約 ${volume} ml</span></div>
+        <div class="spec-row"><strong>底ねじ外径</strong><span>${bottomThreadOD} mm</span></div>
+        <div class="spec-row"><strong>キャップ外径</strong><span>${capOD} mm</span></div>
+        <div class="spec-row"><strong>ポンプねじ</strong><span>M${p.pumpD} × ${p.pumpPitch}mm</span></div>
+        <div class="spec-row"><strong>$slop</strong><span>${p.slop.toFixed(2)} mm</span></div>
+    `;
+
+    document.getElementById('code').textContent = genCode(p);
+}
+
+function copyCode() {
+    const code = document.getElementById('code').textContent;
+    navigator.clipboard.writeText(code).then(() => {
+        const s = document.getElementById('copyStatus');
+        s.textContent = '✓ コピーしました';
+        s.className = 'copied';
+        setTimeout(() => { s.textContent = ''; }, 2000);
+    });
+}
+
+function downloadCode() {
+    const p = getParams();
+    const code = document.getElementById('code').textContent;
+    const blob = new Blob([code], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `shampoo_${p.diameter}x${p.height}.scad`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function resetAll() {
+    document.getElementById('diameter').value = 80;
+    document.getElementById('height').value = 180;
+    document.getElementById('wall').value = 2.5;
+    document.getElementById('pumpThread').value = '24:2';
+    document.getElementById('pumpThreadH').value = 12;
+    document.getElementById('bottomThreadH').value = 15;
+    document.getElementById('bottomPitch').value = 3;
+    document.getElementById('flange').value = 3;
+    document.getElementById('slop').value = 0.1;
+    document.getElementById('capTexture').value = 'knurled';
+    update();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    ['diameter','height','wall','pumpThreadH','bottomThreadH',
+     'bottomPitch','flange','slop'].forEach(id =>
+        document.getElementById(id).addEventListener('input', update));
+    ['pumpThread','capTexture'].forEach(id =>
+        document.getElementById(id).addEventListener('change', update));
+
+    document.getElementById('pumpThread').addEventListener('change', () => {
+        const specs = {
+            '20:2': '小型ポンプ（M20）。化粧水やハンドソープに。',
+            '24:2': '標準的な市販ポンプ（24/410相当）。',
+            '28:3': 'やや大型（28/410相当）。粘度の高い液体に。',
+            '32:3': '特大ポンプ。業務用やボディソープに。'
+        };
+        document.getElementById('pumpSpec').textContent = specs[document.getElementById('pumpThread').value];
+    });
+
+    update();
+});
+</script>
+</body>
+</html>
